@@ -833,6 +833,8 @@
             - [CacheInputTypeBuilder](/dev/dle/devcraft_admin/200.4.2/guides/builders/cache_input_type_builder): Входные данные кэша.
             - [FormSchemaBuilder](/dev/dle/devcraft_admin/200.4.2/guides/builders/form_schema_builder): Собрать схему настроек модуля: секции, поля, раскладка.
           - [DataLoader и QueryBuilder](/dev/dle/devcraft_admin/200.4.2/guides/data_loader): Загрузка и запись строк DLE через static DataLoaderService: массив или QueryBuilder.
+          - [QueryCollector и collector()](/dev/dle/devcraft_admin/200.4.2/guides/query-collector): Пакетный запуск QueryBuilder: узкое слияние IN, executeAsync и запасной путь
+          - [Постраничные списки админки](/dev/dle/devcraft_admin/200.4.2/guides/list-pagination): ListPageRequest/Result, list_count, смена фильтра, уведомление и скелет страницы
           - [Слои данных: Cycle, DLE SDK, QueryBuilder](/dev/dle/devcraft_admin/200.4.2/guides/data_layers): Какой слой брать под таблицу: Cycle ORM для таблиц модуля, DLE SDK для ядра DLE, QueryBuilder для generic-загрузки.
           - [Схема шлюза БД и автор записи](/dev/dle/devcraft_admin/200.4.2/guides/gateway_schema): Как Admin приводит таблицы Cycle к моделям и кто пишется в creator / lastEditor.
           - [Миграции](/dev/dle/devcraft_admin/200.4.2/guides/migrations): Раздел «Миграции» в DevCraft Admin: где лежат файлы, что делают кнопки и как скачать SQL.

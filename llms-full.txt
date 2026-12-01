@@ -120125,6 +120125,8 @@ $uploaded->moveTo($targetPath);
 
 ### Добавлено [#добавлено]
 
+* **QueryCollector / `QueryBuilder::collector()`:** пакетный запуск выборок, `withQuery()` для дописывания билдеров, узкое слияние одинаковых запросов в `IN (...)`, `executeAsync()` с запасным последовательным путём. Гайд: [QueryCollector](guides/query-collector).
+* **Постраничные списки:** `ListPageRequest` / `ListPageResult` / `ListPageResolver`, явные колонки на эталонах (журнал, Composer, публичные ресурсы), уведомление при обновлении фильтра и оболочка `hydrate_shell`. Гайд: [Постраничные списки](guides/list-pagination).
 * **Настройки → Отладка:** показ панели SQL (админка / сайт), группы с доступом и выбор источников (`$db`, Cycle, прочие) — по тому же принципу, что у DLEToolbar. Гайды: [Отладка](guides/debugging), [Настройка](guides/manage).
 * **Схема базы:** если миграция отвечает, что таблица или колонка уже есть, очередь не останавливается. Эта запись помечается выполненной, остальные накатываются. Недостающие таблицы и правки колонок по-прежнему создаёт сам Cycle при генерации миграций.
 * **Страница 500 и AJAX:** при ошибке схемы Cycle (`Undefined schema`) в описании видны класс, файл, цепочка причин, роли в сохранённой схеме и каталоги Models. Старая неполная схема сбрасывается один раз; классы моделей подгружаются до сборки ORM.
@@ -120145,6 +120147,11 @@ $uploaded->moveTo($targetPath);
 
 ### Исправлено [#исправлено]
 
+* **Серверные списки (журнал и др.):** смена числа строк в селекте Metro снова грузит данные с сервера; в query принимаются `perPage` / `list_count` (`FilterFormService::getDefaultFilters`). Гайд: [Постраничные списки](guides/list-pagination).
+* **Безопасность списков:** экранирование ячеек журнала/Composer; превью `message`/`content` в списках; без `error.detail` в AJAX Composer; whitelist имён колонок в `requireColumns`; потолок `perPage` 500 в URL и JS.
+* **Списки / QueryCollector:** узкое IN без `LIMIT`/`OFFSET`; сжатие `page` в `findFiltered`; пейджер берёт `page` из ответа; Public без мёртвого hydrate; `collector`/`withQuery` принимают массив.
+* **Серверный пейджер:** параметр `dc_load_gen` в AJAX; обёртка `loadData` с отменой предыдущего запроса, чтобы устаревший ответ не перерисовывал строки.
+* **Страница «Миграции»:** меньше SQL на открытие списка. `SchemaSyncService::migrator()` один раз на запрос; полный Cycle `configure()` — только если таблицы учёта ещё нет (перед накатом `configure()` по-прежнему вызывается).
 * **404 с чужим `mod`:** если действие есть у другого модуля (в т.ч. страница сателлита в меню хозяина), админка перенаправляет на верный `mod`. Кнопка «На главную» на ошибках ведёт на стартовое действие текущего модуля, а не всегда на `dashboard` у `devcraft`.
 * **Очистка кэша:** `mod` берётся из загруженного модуля (даже если `runAdmin` вызвали только с каталогом). При неверном `user_hash` «На главную» остаётся в том же модуле; с страницы 500 после очистки возврат на то действие, где произошла ошибка (`return=`).
 * **Публичный hit / автозагрузка:** prepend-обработчик в `devcraft/init.php` больше не вызывает `findFile` на каждый класс DLE и темы — только на `DevCraft\*` и `JetBrains\PhpStorm\*`. Иначе при включённом Admin «генерация страницы» раздувалась сотнями миллисекунд.
@@ -121779,6 +121786,8 @@ JS и CSS панели администратора.
 
 Сложные условия `in` / `like` / `_or` — в [DataLoader](../data_loader), не в этой форме.
 
+Несколько билдеров сразу — [QueryCollector и `collector()`](../query-collector). Явные колонки: `withRequiredColumns([...])`.
+
 <InteractiveBuilder schemaId="query-builder" />
 
 Справочник: [QueryBuilder](../../reference/back-end/classes/QueryBuilder)
@@ -122584,6 +122593,8 @@ QueryBuilder::create('tags')
 * [Настройка](./manage) — таблица полей `debug`, `debug_toolbar*`, `logs`, `logs_db`
 * [DebugHooks](../reference/back-end/classes/DebugHooks) — мост ядра к панели без жёсткой связи с модулем Admin
 * [LogGenerator](../reference/back-end/classes/LogGenerator)
+* [QueryCollector](./query-collector) — пакетные выборки и `IN (...)` в панели SQL
+* [Постраничные списки](./list-pagination) — `page` / `list_count` на эталонах
 
 
 # Fluent Types (/dev/dle/devcraft_admin/200.4.2/guides/fluent_types)
@@ -123075,6 +123086,90 @@ devcraft/locales/ru_RU/my_module.xliff
 * для новой помощи нужна новая лицензия.
 
 Текст соглашения: [лицензионное соглашение](https://devcraft.club/pages/licence-agreement/).
+
+
+# Постраничные списки админки (/dev/dle/devcraft_admin/200.4.2/guides/list-pagination)
+
+
+
+Общий контракт для AJAX-таблиц Admin: номер страницы, размер из настроек, фильтры и ответ с итогом.
+
+## Контракт запроса и ответа [#контракт-запроса-и-ответа]
+
+```php
+use DevCraft\Core\Support\ListPageResolver;
+
+$request = ListPageResolver::requestFromQuery($query);
+// $request->page, $request->perPage, $request->order, $request->sort
+
+$result = ListPageResolver::result($rows, $total, $request);
+$payload = $result->toArray();
+// rows/data, total, page, perPage, pages, alerts
+```
+
+Размер страницы по умолчанию — Admin `list_count`, иначе число новостей DLE. Верхняя граница — `ListPageRequest::MAX_PER_PAGE` (500).
+
+## Эталоны [#эталоны]
+
+| Раздел                | Ajax / данные                | Поведение                                                                                 |
+| --------------------- | ---------------------------- | ----------------------------------------------------------------------------------------- |
+| Журнал                | `logs_table`                 | `page` в URL; смена фильтра → страница 1                                                  |
+| Composer              | `composer_table`             | тот же контракт                                                                           |
+| Публичные CSS/JS/meta | `PublicAssetListPageService` | SSR + DnD без AJAX-таблицы: размер по умолчанию `MAX_PER_PAGE` (500); без `hydrate_shell` |
+
+## Смена фильтра [#смена-фильтра]
+
+В `filter.js` при применении правил:
+
+1. в адресной строке сбрасывается `page`;
+2. таблица перезапрашивается с `page=1`;
+3. показывается уведомление «Обновляю данные…»;
+4. до ответа виден индикатор Metro; блок `hydrate_shell` тоже показывает статус.
+
+У таблицы Metro включён `data-show-activity="true"` — индикатор загрузки поверх.
+
+## Серверная пагинация (журнал / Composer) [#серверная-пагинация-журнал--composer]
+
+Metro считает страницы по числу **уже загруженных** строк и игнорирует `total` из JSON. На эталонах:
+
+* `data-dc-server-page="1"` — свой пейджер по `page` / `pages` / `total` из ответа;
+* `data-dc-pagination="#верх,#низ"` — куда рисовать (верх и низ таблицы);
+* `data-show-pagination="false"` — пейджер Metro выключен;
+* **не** ставить `data-pagination-wrapper` на эти же блоки: Metro после `draw` затирает их своей «1 страницей».
+
+Свой пейджер и подпись «Показано с … из …» ставятся на `dataloadend` (после `_rebuild` Metro) и на `draw`. Клик снова дергает Ajax с нужным `page` (и `perPage` из селекта Metro / `data-rows`). В URL уходит `dc_load_gen` — сервер возвращает его в JSON. Для серверных таблиц `loadData` обёрнут: предыдущий fetch отменяется, устаревший ответ не вызывает `_rebuild` (иначе пейджер верный, а строки чужие).
+
+Смена числа строк в селекте Metro для серверной таблицы: событие `rowscountchange` → обновление `data-rows` → Ajax с `perPage` и страница 1. Параметр `perPage` (и запасной `list_count`) должен проходить через `FilterFormService::parseRequestQuery` / `getDefaultFilters`, иначе сервер молча вернёт размер из настроек Admin.
+
+## Скелет страницы [#скелет-страницы]
+
+Страница может отдать метаданные ленивой подгрузки:
+
+```php
+public function getHydrationConfig(): ?PageHydrationConfig
+{
+	return new PageHydrationConfig(
+		endpoint: 'logs_table',
+		tableId: 'dc-logs-table',
+		page: $listRequest->page,
+		perPage: $listRequest->perPage,
+	);
+}
+```
+
+По умолчанию у `AbstractPage` — `null` (обычные страницы без списка не меняются). В Twig:
+
+```twig
+{% include 'core/includes/page/hydrate_shell.twig' with { hydrate: hydrate|default(null) } only %}
+```
+
+Плейсхолдеры строк: `core/includes/table/row_shell.twig`.
+
+## Связанные разделы [#связанные-разделы]
+
+* [QueryCollector](query-collector)
+* [Скрипты админки](admin_scripts)
+* [Отладка](debugging)
 
 
 # Настройка (/dev/dle/devcraft_admin/200.4.2/guides/manage)
@@ -123577,6 +123672,83 @@ if(defined('DEVCRAFT_BOOTSTRAPPED') && class_exists(DleSiteSectionRegistry::clas
 * [Fluent Types](./fluent_types)
 * [Создать модуль](./create_module)
 * [История изменений](../changelog)
+
+
+# QueryCollector и collector() (/dev/dle/devcraft_admin/200.4.2/guides/query-collector)
+
+
+
+Несколько похожих выборок к одной таблице можно собрать в один проход, а независимые — запустить через общий сборщик.
+
+## Быстрый старт [#быстрый-старт]
+
+```php
+use DevCraft\Builders\QueryBuilder;
+
+[$users, $news] = QueryBuilder::collector(
+	QueryBuilder::create('users')->withRequiredColumns(['user_id', 'name'])->withConditionsItem('user_group', 1),
+	QueryBuilder::create('news')->withRequiredColumns(['id', 'title'])->withLimit(10),
+)->execute();
+```
+
+Можно дописать билдеры позже — один, несколько аргументов или массив:
+
+```php
+$slots = QueryBuilder::collector($a)
+	->withQuery($b)
+	->withQuery($c, $d)
+	->withQuery([$e, $f])
+	->execute();
+
+// то же: массив сразу в collector
+QueryBuilder::collector([$a, $b])->execute();
+```
+
+`QueryBuilder::collector()` возвращает `QueryCollector`. Дальше:
+
+* `withQuery(...)` — добавить билдеры в конец списка (один, несколько или массив);
+* `execute()` — узкое слияние и последовательный запуск;
+* `executeAsync()` — тот же `execute()` (параллельный пул пока не подключён, без шума в лог).
+
+## Узкое слияние (NARROW) [#узкое-слияние-narrow]
+
+Сейчас склеиваются только запросы, у которых:
+
+* одна и та же таблица;
+* одинаковый набор колонок;
+* одинаковая форма условий, кроме **одного** равенства по одному ключу.
+
+Тогда несколько `WHERE id = ?` превращаются в один `WHERE id IN (...)`, строки потом раскладываются обратно по слотам билдеров.
+
+Разные таблицы, разные колонки, разные `ORDER`, а также любой `LIMIT`/`OFFSET` — не сливаются (иначе общий `LIMIT` на `IN` ломает слоты). «Умное» слияние произвольных SQL в этой версии **не** делается.
+
+## Колонки без `*` [#колонки-без-]
+
+Для горячих путей задавайте колонки явно:
+
+```php
+QueryBuilder::create('users')
+	->withRequiredColumns(['user_id', 'name', 'email'])
+	->withLimit(50)
+	->load();
+```
+
+`DataLoaderService::requireColumns()` отклоняет пустой список и `*`; имя колонки — только латиница/`_`/`цифры`, опционально `table.column`. В списках админки (журнал, Composer, публичные ресурсы) выборка идёт с явным списком полей через репозиторий.
+
+## executeAsync [#executeasync]
+
+```php
+$slots = QueryBuilder::collector($a, $b, $c)->executeAsync();
+```
+
+Пока нет настоящего пула PDO (например `ext-parallel`), `executeAsync()` просто вызывает `execute()` — без предупреждений в лог на каждый вызов.
+
+## Связанные разделы [#связанные-разделы]
+
+* [QueryBuilder](builders/query_builder)
+* [DataLoader](data_loader)
+* [Отладка](debugging) — панель SQL, чтобы увидеть `IN (...)` вместо серии одинаковых запросов
+* [Постраничные списки](list-pagination)
 
 
 # caveman (перенесено) (/dev/dle/devcraft_admin/200.4.2/guides/skills/caveman)
@@ -128441,11 +128613,11 @@ return new FileResponse(
 
 ### getDefaultFilters() [#getdefaultfilters]
 
-Возвращает карту стандартных PHP-фильтров для query-параметров админки.
+Возвращает карту стандартных PHP-фильтров для query-параметров админки. Среди прочего: `page`, `perPage`, `list_count` (`FILTER_VALIDATE_INT`), `mod` / `action` / `order` / `sort`. Без `perPage` в карте `parseRequestQuery` отбрасывает размер страницы из query.
 
 **С версии:** 173.3.0
 
-**Возвращает:** `array<string,` — int> Объединённые фильтры без null-значений.
+**Возвращает:** `array<string, int>` — объединённые фильтры без null-значений.
 
 <span id="method_getSort" />
 
@@ -133599,7 +133771,7 @@ AJAX-обработчик загрузки одного отсутствующе
 
 ### `migrator(?EntityPathResolver $path_resolver = null): Migrator` [#migratorentitypathresolver-path_resolver--null-migrator]
 
-**Описание:** `Migrator` Cycle над каталогами `Migrations` всех модулей: Admin — основной `directory`, остальные — `vendorDirectories`.
+**Описание:** `Migrator` Cycle над каталогами `Migrations` всех модулей: Admin — основной `directory`, остальные — `vendorDirectories`. Один экземпляр на HTTP-запрос. Полный `configure()` Cycle (чтение схемы таблицы учёта) вызывается только если таблицы ещё нет; перед накатом `runPending()` всё равно делает `configure()`.
 
 ### `generateMigrations(): array` [#generatemigrations-array]
 
@@ -141099,6 +141271,8 @@ composer dump-autoload
 * Дельта правок новости в шаблонах сценария (поля из настроек).
 * Пункт меню внутри DLE Уведомления (`extends`).
 * Публичный URL скана для внешнего крона (секрет в настройках, адрес на странице статуса).
+* Пояснение простым языком на статусе и кнопка «Копировать» для crontab.
+* Журнал уборки сирот, сверка с DLE и TTL soft-строк через общий Maid (см. ADR dual-path).
 
 
 # Начало работы (/dev/dle/dle_notifications_watchman/1.0.0/getting_started)
@@ -141125,7 +141299,14 @@ composer dump-autoload
 * после базы — только новое и изменённое, без дублей;
 * дельта полей правки новости в шаблоне (`{changes}`, `{watchman-body}`) по списку из настроек;
 * внешний URL скана для crontab / сервиса крона (секрет в настройках);
+* уборка сирот: журнал удалений + сверка с DLE + TTL soft-строк через общий `NotificationsMaidService` (хуки Уведомлений и cron Наблюдателя);
 * эталон поведения скана — Series Push Universal (без Web Push).
+
+## Как это понять простыми словами [#как-это-понять-простыми-словами]
+
+Наблюдатель по расписанию смотрит, что изменилось в базе, и при необходимости шлёт те же уведомления, что и обычные хуки. Пока «база снимков» не собрана — писем о «новых» событиях нет. Если на сайте что-то удалили, а хвосты в ленте остались — очередь уборки (журнал) и проход cron дочищают их.
+
+Решение «почему два пути»: ADR `docs/decisions/001-dual-path-maid-cleanup.md` в репозитории Наблюдателя.
 
 ## Требования [#требования]
 
@@ -141170,6 +141351,18 @@ composer dump-autoload
 ```
 
 Пустой секрет — внешние вызовы отклоняются (ответ 403). Сканирование должно быть включено.
+
+На странице статуса есть кнопка «Копировать» у примера crontab и краткое пояснение, как работает Наблюдатель.
+
+## Уборка сирот [#уборка-сирот]
+
+После каждого успешного скана Наблюдатель:
+
+1. разбирает необработанные строки журнала удалений (`dc_notifications_deletion_log`);
+2. сверяет подписки/ленту с живыми новостями, комментариями и пользователями;
+3. жёстко удаляет soft-строки старше срока из настроек Уведомлений (`soft_purge_days`, по умолчанию 30).
+
+Режим soft/hard задаётся в настройках **DLE Уведомления** (`cleanup_mode`). Подробный журнал — пункт «Наблюдатель: Журнал уборки».
 
 
 # Обзор (/dev/dle)
