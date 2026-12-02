@@ -12,6 +12,7 @@
   - [PHP intl](/instructions/php_intl): Как включить расширение PHP intl для админки DevCraft.
   - [Конституция PHP](/instructions/constitution): Публичный дайджест правил PHP-разработки модулей DevCraft для DLE 20.
   - [Настройка Telegram-бота](/instructions/telegram_bot): Документация по плагину настройка бота для DLE.
+  - [MCP документации](/instructions/docs-mcp): Готовая ссылка, чтобы агент читал актуальную документацию DevCraft без установки сервера.
   - [Graphify](/instructions/graphify): Установка и использование Graphify — граф знаний по кодовой базе для ИИ-агентов.
   - [Code Review Graph](/instructions/code-review-graph): Установка и использование code-review-graph — структурный граф кода через MCP.
   - [Codebase Memory MCP](/instructions/codebase-memory-mcp): Установка и использование codebase-memory-mcp — граф памяти по коду для агентов.
