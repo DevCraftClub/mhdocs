@@ -2,10 +2,10 @@
 
 Статическая сборка документации DevCraft на **Fumadocs + React Router**. 
 
-Деплой CI: ветка `deploy/docs-fumadocs-update` → Pull Request в `main`. GitHub Pages Source = `main`.
+Деплой CI: ветка `deploy/docs-parserkit-guides` → Pull Request в `main`. GitHub Pages Source = `main`.
 
 - **Ссылка на документации**: https://readme.devcraft.club/
 - **Ссылка на документации (GH Pages)**: https://devcraftclub.github.io/mhdocs
 - **Ссылка на сайт**: https://devcraft.club/
 
-**Последнее обновление**: 2026-12-03 15:25 UTC
+**Последнее обновление**: 2026-12-03 16:08 UTC
