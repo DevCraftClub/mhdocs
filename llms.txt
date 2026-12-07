@@ -1612,6 +1612,16 @@
     - [Release Status - Документация DevCraft](/dev/dle/releasestatus): Документация по модулю Release Status для DLE. Управление статусами релизов.
     - [Цены по курсу валют](/dev/dle/paid-currencies_rate): Документация по плагину цены по курсу валют для DLE.
     - ParserKit
+      - 210.1.1
+        - [Начало работы](/dev/dle/parserkit/210.1.1/getting_started): Обзор ParserKit 210.1.1: доноры, Twig-карта, split, formatDate, заполнение на форме новости.
+        - [Установка](/dev/dle/parserkit/210.1.1/install): Как поставить ParserKit 210.1.1: install.xml, DevCraft Admin ≥ 210.4.3, панель fill на форме новости.
+        - Руководства
+          - [Доноры](/dev/dle/parserkit/210.1.1/guides/donors): Настройка донора ParserKit: зоны страницы, URL, list_node, подтверждение опроса схемы.
+          - [User-Agents](/dev/dle/parserkit/210.1.1/guides/user_agents): Пул User-Agent: структура полей, auto_renew, API, локальный разбор, авто-cron DLE.
+          - [Вложенные поля](/dev/dle/parserkit/210.1.1/guides/nested_fields): Схема донора ParserKit: вложенные пути, flatten, группы, is_terminal и обрезка веток.
+          - [Шаблоны заполнения](/dev/dle/parserkit/210.1.1/guides/templates): Шаблон ParserKit: карта полей, Twig, split, formatDate, условия и окно схемы.
+          - [Заполнение на форме новости](/dev/dle/parserkit/210.1.1/guides/fill): Заполнение ParserKit на форме новости: донор, шаблон, список, карта полей и перезапись.
+        - [История изменений](/dev/dle/parserkit/210.1.1/changelog): История изменений ParserKit: релизы 210.1.1, 210.1.0 и каркас 200.0.0.
       - 210.1.0
         - [Начало работы](/dev/dle/parserkit/210.1.0/getting_started): Обзор ParserKit 210.1.0: доноры, Twig-карта, split, formatDate, заполнение на форме новости.
         - [Установка](/dev/dle/parserkit/210.1.0/install): Как поставить ParserKit 210.1.0: install.xml, DevCraft Admin, панель fill на форме новости.
