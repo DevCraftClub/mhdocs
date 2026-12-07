@@ -844,6 +844,7 @@
           - [Настройка](/dev/dle/devcraft_admin/200.4.2/guides/manage): Глобальные настройки плагина DevCraft Admin.
           - [Скрипты админки и сайта](/dev/dle/devcraft_admin/200.4.2/guides/admin_scripts): Как подключать и вызывать общие скрипты DevCraft: ядро админки, фильтр, перевод, Composer и публичный клиент
           - [Отладка](/dev/dle/devcraft_admin/200.4.2/guides/debugging): Режим отладки, нижняя панель SQL, журнал: как включить, снять и прислать разработчику
+          - [Роли доступа AJAX](/dev/dle/devcraft_admin/200.4.2/guides/ajax_access_roles): Атрибут AccessRole, иерархия прав и карта групп в настройках Admin
           - [Генератор языковых файлов](/dev/dle/devcraft_admin/200.4.2/guides/generate_languages): Локализация модулей DevCraft: XLIFF и Translation.
           - [Справочник: ИИ-инструменты](/dev/dle/devcraft_admin/200.4.2/guides/ai_tools): Единая точка входа: skills, MCP, Cursor-rules, update-policy и промпт модуля DevCraft.
         - Помощь в разработке
